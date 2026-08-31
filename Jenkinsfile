@@ -16,6 +16,8 @@ pipeline {
                 echo 'Running application tests...'
                 sh 'test -f index.html'
                 sh 'test -f Dockerfile'
+                sh 'test -f deployment.yaml'
+                sh 'test -f service.yaml'
                 echo 'Tests passed.'
             }
         }
@@ -23,7 +25,6 @@ pipeline {
         stage('Docker Build') {
             agent { label 'docker' }
             steps {
-                echo 'Building Docker image...'
                 sh '''
                     docker build \
                       --platform linux/amd64 \
@@ -34,6 +35,7 @@ pipeline {
 
         stage('Docker Push') {
             agent { label 'docker' }
+
             steps {
                 withCredentials([
                     usernamePassword(
@@ -43,12 +45,32 @@ pipeline {
                     )
                 ]) {
                     sh '''
-                        echo "$DOCKER_PASSWORD" | \
-                        docker login \
-                        --username "$DOCKER_USERNAME" \
-                        --password-stdin
+                        echo "$DOCKER_PASSWORD" | docker login \
+                          --username "$DOCKER_USERNAME" \
+                          --password-stdin
 
                         docker push codecrunchweb/abode-webapp:latest
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy to Kubernetes') {
+            agent { label 'docker' }
+
+            steps {
+                withKubeConfig([
+                    credentialsId: 'kubeconfig-abode'
+                ]) {
+                    sh '''
+                        kubectl apply -f deployment.yaml
+                        kubectl apply -f service.yaml
+
+                        kubectl rollout status deployment/abode-webapp --timeout=180s
+
+                        kubectl get deployment abode-webapp
+                        kubectl get pods -l app=abode-webapp
+                        kubectl get service abode-webapp
                     '''
                 }
             }
