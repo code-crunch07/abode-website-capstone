@@ -25,6 +25,7 @@ pipeline {
         stage('Docker Build') {
             agent { label 'docker' }
             steps {
+                echo 'Building Docker image...'
                 sh '''
                     docker build \
                       --platform linux/amd64 \
@@ -55,10 +56,18 @@ pipeline {
             }
         }
 
-        stage('Deploy to Kubernetes') {
+        stage('Production Release') {
+            when {
+                expression {
+                    return new Date().format('d') == '25'
+                }
+            }
+
             agent { label 'docker' }
 
             steps {
+                echo '25th of the month — production release allowed.'
+
                 withKubeConfig([
                     credentialsId: 'kubeconfig-abode'
                 ]) {
@@ -66,7 +75,8 @@ pipeline {
                         kubectl apply -f deployment.yaml
                         kubectl apply -f service.yaml
 
-                        kubectl rollout status deployment/abode-webapp --timeout=180s
+                        kubectl rollout status deployment/abode-webapp \
+                          --timeout=180s
 
                         kubectl get deployment abode-webapp
                         kubectl get pods -l app=abode-webapp
