@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: abode-webapp
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: abode-webapp
+  template:
+    metadata:
+      labels:
+        app: abode-webapp
+    spec:
+      containers:
+        - name: abode-webapp
+          image: codecrunchweb/abode-webapp:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
